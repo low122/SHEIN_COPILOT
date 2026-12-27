@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Agent harness course</title>
+<meta name="claude:search" content="An eight-stop course that teaches how the open-source DeepSeek Harness works, from its own source code. Each stop has a diagram, source files to read, an example and a check. Drawn like a metro map in red, amber, blue and black. Also a study plan, syllabus or learning roadmap.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111111,#f3f4f6);--soft:light-dark(#f1f1ef,#1b2029);--mute:light-dark(#565656,#b3b9c4);--red:light-dark(#e6261f,#ff5a52);--blue:light-dark(#0a5cff,#5c93ff);--amber:#ffb400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,"PingFang SC",sans-serif;overflow-x:clip}
+header,section,footer{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+header>*,section>*,footer>*{max-width:1160px;margin-inline:auto}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 14px}
+h2{font-size:clamp(25px,3.4vw,34px);line-height:1.12;font-weight:800;margin:0}
+p{max-width:68ch;margin:0 0 12px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+code{font:.9em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:32px;align-items:center}
+.scroll{overflow-x:auto}
+nav{display:flex;gap:4px;padding:6px max(5vw,16px);background:var(--ink);color:var(--bg)}
+nav a{flex:none;padding:10px 12px;font-weight:600;font-size:15px;text-decoration:none}
+nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:2}}
+.stop{border-top:10px solid var(--line)}
+.top{display:flex;gap:16px;align-items:center;margin-bottom:16px}
+.n{flex:none;width:52px;height:52px;border-radius:50%;border:7px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:22px}
+.state{--line:var(--red)}.control{--line:var(--amber)}.cost{--line:var(--blue)}.team{--line:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:20px 48px;align-items:start}
+.two>*{margin:0}
+figure{margin:0}
+figure svg{display:block;width:100%;min-width:560px;height:auto}
+figcaption{color:var(--mute);font-size:15px;margin-top:8px;max-width:68ch}
+svg text{font-family:Figtree,system-ui,sans-serif;font-size:15px;fill:currentColor}
+svg .s{font-size:13.5px}svg .w{font-weight:700}svg .m{text-anchor:middle}svg .e{text-anchor:end}
+svg .b{fill:var(--bg);stroke:currentColor;stroke-width:1.8}
+svg .g{fill:var(--soft)}
+svg .f{fill:var(--line)}
+svg .l{fill:none;stroke:currentColor;stroke-width:1.8}
+svg .d{stroke-dasharray:5 5}
+svg .on{fill:#fff}:root svg .on{fill:light-dark(#fff,#0e1116)}
+svg .dk{fill:#111}
+dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 48px;margin:24px auto 0}
+dt{font-weight:800}
+dd{margin:2px 0 0;max-width:64ch}
+.build{background:var(--soft);padding:16px 18px}
+.skip{background:var(--soft)}
+ul{margin:0;padding-left:20px}li{margin-bottom:8px;max-width:68ch}
+.resume{background:var(--ink);color:var(--bg)}
+.resume li{margin-bottom:14px}
+.resume b{display:block}
+.plain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px}
+.plain h3{margin:0 0 4px;font-size:18px}
+@media(max-width:820px){.hero,.two,dl,.plain{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="hero">
+<div>
+<h1>Build the memory around a stateless LLM</h1>
+<p>The DeepSeek API forgets everything after each call. The <b>harness</b> is the code around it that remembers, runs the tools and controls the cost.</p>
+<p>In 8 stops, you learn how DeepSeek's official harness does this, straight from its source code. Every stop follows the same example: you ask it, "The login test fails. Fix it."</p>
+</div>
+<div class="scroll">
+<svg viewBox="0 0 720 420" role="img" aria-label="Course map: eight stops on four coloured lines, ending at your own project" style="display:block;width:100%;min-width:560px;height:auto">
+<g fill="none" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">
+<path d="M80 90H450" stroke="var(--red)"/>
+<path d="M450 90H560L620 150V190" stroke="var(--amber)"/>
+<path d="M620 190L560 250H140" stroke="var(--blue)"/>
+<path d="M140 250L80 310V320L120 360H560" stroke="var(--ink)"/>
+</g>
+<g fill="var(--bg)" stroke="var(--ink)" stroke-width="5">
+<circle cx="80" cy="90" r="17"/><circle cx="265" cy="90" r="17"/><circle cx="450" cy="90" r="17"/><circle cx="620" cy="170" r="17"/>
+<circle cx="500" cy="250" r="17"/><circle cx="320" cy="250" r="17"/><circle cx="140" cy="250" r="17"/><circle cx="300" cy="360" r="17"/>
+</g>
+<rect x="540" y="338" width="130" height="44" fill="var(--ink)"/>
+<g class="w" font-weight="700">
+<text class="m" x="80" y="95.500">1</text><text class="m" x="265" y="95.500">2</text><text class="m" x="450" y="95.500">3</text><text class="m" x="620" y="175.500">4</text>
+<text class="m" x="500" y="255.500">5</text><text class="m" x="320" y="255.500">6</text><text class="m" x="140" y="255.500">7</text><text class="m" x="300" y="365.500">8</text>
+<text class="m" x="605" y="366" style="fill:var(--bg)">Your project</text>
+<text x="60" y="58">The loop</text><text class="m" x="265" y="58">Session log</text><text class="m" x="450" y="58">Crash recovery</text>
+<text class="e" x="594" y="176">Tool pipeline</text>
+<text class="m" x="500" y="222">Cache</text><text class="m" x="320" y="222">Limits</text><text class="m" x="140" y="222">Shrinking</text>
+<text class="m" x="300" y="333">Fork</text>
+</g>
+<text class="s" x="60" y="128">State: what it remembers</text>
+<text class="s" x="560" y="72">Control: what it may do</text>
+<text class="s" x="180" y="288">Cost: how much it sends</text>
+<text class="s" x="120" y="394">Branches: one chat, two ways</text>
+</svg>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Stops">
+<a href="#s1">1 Loop</a><a href="#s2">2 Log</a><a href="#s3">3 Recovery</a><a href="#s4">4 Tools</a><a href="#s5">5 Cache</a><a href="#s6">6 Limits</a><a href="#s7">7 Shrinking</a><a href="#s8">8 Fork</a><a href="#after">After</a>
+</nav>
+
+<section>
+<div class="plain">
+<div><h3>How each stop works</h3><p>First the idea, then the real code, line by line. Then you answer one question in your own words. One small step at a time.</p></div>
+<div><h3>Only the harness</h3><p>Every example comes from the harness itself. Your own project comes after stop 8, when you know all the ideas.</p></div>
+<div><h3>Fixed version</h3><p>The repo changes fast, so every link points to one version: commit <code>e018ed8</code>, 23 December 2026. Line numbers won't move.</p></div>
+</div>
+</section>
+
+<section class="stop state" id="s1">
+<div class="top"><span class="n">1</span><h2>The loop: send what you know, let the LLM ask for the rest</h2></div>
+<div class="two">
+<div>
+<p>Before call 1, the harness already adds everything it knows: its rules, the tool list, your <code>AGENTS.md</code> file and current facts such as the working folder.</p>
+<p>It can't know which files matter for your question, so the LLM asks for those with a tool. The API is stateless, so every call sends the whole list again.</p>
+<p>A <b>step</b> is one LLM call plus the tools it asks for. A <b>turn</b> is all the steps for one message from you.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 292" role="img" aria-label="Three LLM calls. Call 1 already holds the known context. Each later call re-sends everything and adds one tool call and its result">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<text x="10" y="18" class="w">Call 1</text><text x="260" y="18" class="w">Call 2</text><text x="510" y="18" class="w">Call 3</text>
+<rect class="f" x="10" y="30" width="200" height="32"/><text class="s on" x="22" y="51">System prompt, tool list</text>
+<rect class="f" x="10" y="67" width="200" height="32"/><text class="s on" x="22" y="88">Your message</text>
+<rect class="f" x="10" y="104" width="200" height="32"/><text class="s on" x="22" y="125">AGENTS.md, current facts</text>
+<rect class="b" x="260" y="30" width="200" height="32"/><text class="s" x="272" y="51">System prompt, tool list</text>
+<rect class="b" x="260" y="67" width="200" height="32"/><text class="s" x="272" y="88">Your message</text>
+<rect class="b" x="260" y="104" width="200" height="32"/><text class="s" x="272" y="125">AGENTS.md, current facts</text>
+<rect class="f" x="260" y="141" width="200" height="32"/><text class="s on" x="272" y="162">LLM: read the test file</text>
+<rect class="f" x="260" y="178" width="200" height="32"/><text class="s on" x="272" y="199">Result: file content</text>
+<rect class="b" x="510" y="30" width="200" height="32"/><text class="s" x="522" y="51">System prompt, tool list</text>
+<rect class="b" x="510" y="67" width="200" height="32"/><text class="s" x="522" y="88">Your message</text>
+<rect class="b" x="510" y="104" width="200" height="32"/><text class="s" x="522" y="125">AGENTS.md, current facts</text>
+<rect class="b" x="510" y="141" width="200" height="32"/><text class="s" x="522" y="162">LLM: read the test file</text>
+<rect class="b" x="510" y="178" width="200" height="32"/><text class="s" x="522" y="199">Result: file content</text>
+<rect class="f" x="510" y="215" width="200" height="32"/><text class="s on" x="522" y="236">LLM: edit the code</text>
+<rect class="f" x="510" y="252" width="200" height="32"/><text class="s on" x="522" y="273">Result: file changed</text>
+<path class="l" d="M215 83H254" marker-end="url(#ar)"/><path class="l" d="M465 120H504" marker-end="url(#ar)"/>
+</svg></div>
+<figcaption>Red is new in that call. White was sent before and is sent again. The turn ends when the LLM replies without asking for a tool.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd><a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/docs/agent-lifecycle.md">agent-lifecycle.md</a>, then <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/agent-loop/src/agent.ts#L320">turn()</a> and <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/agent-loop/src/agent.ts#L428">step()</a> in agent.ts</dd></div>
+<div><dt>Example in the harness</dt><dd>You type "The login test fails. Fix it." Call 1 already has the rules, tools and <code>AGENTS.md</code>. The LLM asks to <code>read</code> the test, then to <code>edit</code> the code, then answers.</dd></div>
+<div class="build"><dt>Look for</dt><dd>In <code>turn()</code>, the <code>while (true)</code> loop. In <code>step()</code>, the line <code>if (toolCalls.length === 0) return { kind: 'completed' }</code>. That line is how the loop knows it's finished.</dd></div>
+<div><dt>Done when</dt><dd>You can draw this from memory, and answer: "What does the harness send in call 1 by itself, and what must the LLM ask for?"</dd></div>
+</dl>
+</section>
+
+<section class="stop state" id="s2">
+<div class="top"><span class="n">2</span><h2>Session log: save every event, rebuild the rest</h2></div>
+<div class="two">
+<div>
+<p>A bank doesn't only store your balance. It stores every transaction, and the balance is calculated from them.</p>
+<p>The harness does the same. It adds each event to a log and never edits old ones. Then <code>deriveMessages()</code> builds the message list from that log. This pattern is called <b>event sourcing</b>.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 262" role="img" aria-label="The session log holds every event. deriveMessages picks the events the LLM should see and builds the message list">
+<text class="w" x="10" y="20">Session log: every event, only grows</text><text class="w" x="470" y="20">Messages for the LLM</text>
+<rect class="b" x="10" y="32" width="250" height="32"/><text class="s" x="22" y="53">turn/start</text>
+<rect class="f" x="10" y="69" width="250" height="32"/><text class="s on" x="22" y="90">user/message</text>
+<rect class="b" x="10" y="106" width="250" height="32"/><text class="s" x="22" y="127">step/start</text>
+<rect class="f" x="10" y="143" width="250" height="32"/><text class="s on" x="22" y="164">assistant/message</text>
+<rect class="b" x="10" y="180" width="250" height="32"/><text class="s" x="22" y="201">tool/call</text>
+<rect class="f" x="10" y="217" width="250" height="32"/><text class="s on" x="22" y="238">tool/result</text>
+<path class="l" d="M260 85L464 85" marker-end="url(#ar)"/><rect class="f" x="470" y="69" width="240" height="32"/><text class="on s" x="482" y="90">user: fix the login test</text>
+<path class="l" d="M260 159L464 159" marker-end="url(#ar)"/><rect class="f" x="470" y="143" width="240" height="32"/><text class="on s" x="482" y="164">assistant: read the test file</text>
+<path class="l" d="M260 233L464 233" marker-end="url(#ar)"/><rect class="f" x="470" y="217" width="240" height="32"/><text class="on s" x="482" y="238">tool: file content</text>
+<text class="m s" x="362" y="72">deriveMessages()</text>
+</svg></div>
+<figcaption>Red events become messages. White events are only records, such as when a step started. Simplified: the real log has more event types.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd>The event types in <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/session/src/types.ts#L290">session/types.ts</a>, then <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/session-store/src/index.ts#L583">deriveMessages()</a>. Its rule in the architecture doc: "Model-visible means logged."</dd></div>
+<div><dt>Example in the harness</dt><dd>After the <code>read</code> tool runs, the log gets one new <code>tool/result</code> event. Nobody edits the message list by hand. The next call builds it from the log.</dd></div>
+<div class="build"><dt>Look for</dt><dd>In <code>types.ts</code>, which events carry a <code>message</code>. In <code>buildRequest()</code>, the line <code>const boundaryMessages = session.deriveMessages()</code>, just before the call is sent.</dd></div>
+<div><dt>Done when</dt><dd>You can say which events the LLM sees and which it doesn't, and explain: "Why not just save the message list as one JSON?"</dd></div>
+</dl>
+</section>
+
+<section class="stop state" id="s3">
+<div class="top"><span class="n">3</span><h2>Crash recovery: save before anything risky</h2></div>
+<div class="two">
+<div>
+<p>Like a game that saves before the boss fight. The harness saves the log before each LLM call, before each tool runs, and before the next step starts.</p>
+<p>After a crash, it looks for a tool call that has no result. It doesn't guess: it writes "outcome unknown" into the log and lets the LLM decide whether a retry is safe.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 220" role="img" aria-label="Save points sit before each LLM call and tool run. A crash after the tool starts leaves a call with no result">
+<path class="l" d="M20 80H700" marker-end="url(#ar)"/>
+<g><rect class="f" x="20" y="54" width="86" height="52"/><rect class="b" x="134" y="54" width="96" height="52"/><rect class="f" x="258" y="54" width="86" height="52"/><rect class="b" x="372" y="54" width="96" height="52"/><rect class="f" x="496" y="54" width="86" height="52"/><rect class="b" x="604" y="54" width="82" height="52"/></g>
+<g class="m s"><text class="m on" x="63" y="76">Save</text><text class="m on s" x="63" y="95">question</text><text class="m" x="182" y="85">Call LLM</text><text class="m on" x="301" y="76">Save</text><text class="m on s" x="301" y="95">tool call</text><text class="m" x="420" y="85">Run tool</text><text class="m on" x="539" y="76">Save</text><text class="m on s" x="539" y="95">result</text><text class="m" x="645" y="85">Call LLM</text></g>
+<path d="M470 26L494 48M494 26L470 48" stroke="var(--line)" stroke-width="5"/><text class="w e" x="460" y="42">Server crashes here</text>
+<path class="l" d="M482 112V150" marker-end="url(#ar)"/>
+<text class="m" x="482" y="172">On restart, the log shows a call with no result,</text><text class="m" x="482" y="193">so we know exactly where to continue.</text>
+</svg></div>
+<figcaption>Without the save before "Run tool", you couldn't tell whether the tool ever started.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd><a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/session/session-checkpoint-policy/src/index.ts">session-checkpoint-policy</a>, a whole file of only 83 lines, then the top of <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/session/src/repair.ts#L14">repair.ts</a></dd></div>
+<div><dt>Example in the harness</dt><dd>The harness crashes while <code>bash</code> is running the tests. The log has a <code>tool/call</code> but no <code>tool/result</code>, so it adds an error result that says the outcome is unknown. A read can be retried. Something that changes files must be checked first.</dd></div>
+<div class="build"><dt>Look for</dt><dd>The three <code>ctx.on(...)</code> blocks in the policy file. Each one calls <code>flush</code>, which means "write the log to disk now", and only then continues with <code>next()</code>.</dd></div>
+<div><dt>Done when</dt><dd>You can point to the three save points, and explain: "Why save before the tool runs, and not only after?"</dd></div>
+</dl>
+</section>
+
+<section class="stop control" id="s4">
+<div class="top"><span class="n">4</span><h2>Tool pipeline: one gate for every tool</h2></div>
+<div class="two">
+<div>
+<p>Like airport security: every passenger goes through the same checks in the same order, whichever flight they take.</p>
+<p>FastAPI middleware is the same idea. A tool only does its own job. Checks, timeouts and logging happen around it, in one place.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 230" role="img" aria-label="A tool call passes through before, guards, run and after. A denied call returns a reason to the LLM">
+<text class="s" x="4" y="58">Tool</text><text class="s" x="4" y="75">call</text>
+<path class="l" d="M38 62H64" marker-end="url(#ar)"/>
+<g><rect class="b" x="68" y="34" width="130" height="56"/><rect class="f" x="232" y="34" width="130" height="56"/><rect class="b" x="396" y="34" width="130" height="56"/><rect class="b" x="560" y="34" width="130" height="56"/></g>
+<text class="m w" x="133" y="67">Before</text><text class="m w dk" x="297" y="67">Guards</text><text class="m w" x="461" y="67">Run</text><text class="m w" x="625" y="67">After</text>
+<path class="l" d="M198 62H228" marker-end="url(#ar)"/><path class="l" d="M362 62H392" marker-end="url(#ar)"/><path class="l" d="M526 62H556" marker-end="url(#ar)"/>
+<g class="s"><text class="m s" x="133" y="112">Hooks and</text><text class="m s" x="133" y="131">permission</text><text class="m s" x="461" y="112">The tool, inside</text><text class="m s" x="461" y="131">a time limit</text><text class="m s" x="625" y="112">Accept, replace</text><text class="m s" x="625" y="131">or add a note</text></g>
+<path class="l" d="M297 90V176" marker-end="url(#ar)"/><text class="s" x="307" y="126">denied</text>
+<rect class="b" x="172" y="180" width="250" height="38"/><text class="m s" x="297" y="204">The LLM gets the reason, not a crash</text>
+</svg></div>
+<figcaption>Guards can only say no. They can't be skipped by a tool, and a "no" from one guard can't be undone by another.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd>The diagram in <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/docs/tool-execution-pipeline.md">tool-execution-pipeline.md</a>, then <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/guard/timeout-policy/src/index.ts">timeout-policy</a>, a full plugin in 81 lines</dd></div>
+<div><dt>Example in the harness</dt><dd>The LLM asks for <code>bash</code>. First, hooks and permission rules run. Then guards can refuse. Then the tool runs inside a time limit. Last, the result can be changed or get an extra note.</dd></div>
+<div class="build"><dt>Look for</dt><dd>In the diagram, follow the "deny" arrow: the tool body is skipped, but the LLM still gets a result. In <code>timeout-policy</code>, see how a time limit is added without touching any tool.</dd></div>
+<div><dt>Done when</dt><dd>You can name the four parts in order, and explain: "How is this like FastAPI middleware?"</dd></div>
+</dl>
+</section>
+
+<section class="stop cost" id="s5">
+<div class="top"><span class="n">5</span><h2>Cache: put what never changes first</h2></div>
+<div class="two">
+<div>
+<p>DeepSeek charges less for input it has just seen. But it compares from the first token, and stops at the first difference.</p>
+<p>So order matters. The harness keeps the start of the prompt still. When a fact changes, it adds a new message at the end and leaves the old text alone.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 236" role="img" aria-label="Editing old text breaks the cache from that point. Adding the new fact at the end keeps everything before it cached">
+<text class="w" x="10" y="20">If you edit the old fact</text>
+<rect class="f" x="10" y="32" width="200" height="44"/><rect class="b" x="210" y="32" width="130" height="44"/><rect class="b" x="340" y="32" width="370" height="44"/>
+<text class="on" x="26" y="59">Rules, tools</text><text class="m" x="275" y="59">Fact, edited</text><text class="m" x="525" y="59">All later messages: full price again</text>
+<text class="s" x="10" y="97">Cached</text><text class="s" x="210" y="97">First difference: the cache stops here</text>
+<text class="w" x="10" y="142">What the harness does</text>
+<rect class="f" x="10" y="154" width="200" height="44"/><rect class="f" x="210" y="154" width="130" height="44"/><rect class="f" x="340" y="154" width="230" height="44"/><rect class="b" x="570" y="154" width="140" height="44"/>
+<path d="M210 154V198M340 154V198" stroke="var(--bg)" stroke-width="2"/>
+<text class="on" x="26" y="181">Rules, tools</text><text class="m on" x="275" y="181">Old fact</text><text class="m on" x="455" y="181">All later messages</text><text class="m" x="640" y="181">New fact</text>
+<text class="s" x="10" y="219">Everything old can still be cached</text><text class="s e" x="710" y="219">Only this is new</text>
+</svg></div>
+<figcaption>Not to scale. The new fact says it replaces the earlier version, so the LLM knows which one to use.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd><a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/agent-loop/src/runtime-context.ts#L76">runtime-context.ts</a>: it sends the current facts only if they changed. Also the "KV Cache effect" notes in the <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/agent-loop/README.md">agent-loop README</a>.</dd></div>
+<div><dt>Example in the harness</dt><dd>The working folder changes in the middle of a chat. The harness doesn't touch the old message. It adds a new one that says "It replaces earlier versions of this context". If nothing changed, it adds nothing.</dd></div>
+<div class="build"><dt>Look for</dt><dd>In <code>project()</code>, the line with <code>deepEqualJson(previous, sections)</code>. Same facts as last time means return, and send nothing new.</dd></div>
+<div><dt>Done when</dt><dd>You can explain: "Why is adding a new message cheaper than fixing the old one?"</dd></div>
+</dl>
+</section>
+
+<section class="stop cost" id="s6">
+<div class="top"><span class="n">6</span><h2>Limits: notice when the AI goes in circles</h2></div>
+<div class="two">
+<div>
+<p>The loop from stop 1 has no fixed number of steps, so an LLM that is stuck could repeat itself again and again.</p>
+<p>The harness counts how many times in a row the LLM calls the same tool with the same arguments. At 3, 5 and 8 it adds a reminder. It doesn't block the call.</p>
+<p>It also adds up token use from the log, so you can see what a session costs.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 176" role="img" aria-label="The same tool call repeated eight times. Reminders are added after calls three, five and eight">
+<text class="w" x="10" y="20">Same tool, same arguments, 8 times in a row</text>
+<path class="l" d="M36 66H684"/>
+<circle cx="44" cy="66" r="21" class="b" stroke="currentColor" stroke-width="1.8"/><text class="m w" x="44" y="71">1</text>
+<circle cx="134" cy="66" r="21" class="b" stroke="currentColor" stroke-width="1.8"/><text class="m w" x="134" y="71">2</text>
+<circle cx="224" cy="66" r="21" class="f" stroke="currentColor" stroke-width="1.8"/><text class="m w on" x="224" y="71">3</text>
+<circle cx="314" cy="66" r="21" class="b" stroke="currentColor" stroke-width="1.8"/><text class="m w" x="314" y="71">4</text>
+<circle cx="404" cy="66" r="21" class="f" stroke="currentColor" stroke-width="1.8"/><text class="m w on" x="404" y="71">5</text>
+<circle cx="494" cy="66" r="21" class="b" stroke="currentColor" stroke-width="1.8"/><text class="m w" x="494" y="71">6</text>
+<circle cx="584" cy="66" r="21" class="b" stroke="currentColor" stroke-width="1.8"/><text class="m w" x="584" y="71">7</text>
+<circle cx="674" cy="66" r="21" class="f" stroke="currentColor" stroke-width="1.8"/><text class="m w on" x="674" y="71">8</text>
+<path class="l" d="M224 92V122" marker-end="url(#ar)"/><path class="l" d="M404 92V122" marker-end="url(#ar)"/><path class="l" d="M674 92V122" marker-end="url(#ar)"/>
+<text class="m s" x="224" y="142">Gentle: "try a</text><text class="m s" x="224" y="161">different approach"</text>
+<text class="m s" x="404" y="142">Detailed: names the</text><text class="m s" x="404" y="161">tool and arguments</text>
+<text class="e s" x="710" y="142">Detailed again</text>
+</svg></div>
+<figcaption>A different call starts the count again. The numbers 3, 5 and 8 are the default setting.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd><a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/llm/token-meter/src/usage-projection.ts">usage-projection.ts</a> for adding up tokens, and <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/guard/repeat-tool-reminder/src/index.ts">repeat-tool-reminder</a> for repeated calls</dd></div>
+<div><dt>Example in the harness</dt><dd>The LLM runs the same <code>bash</code> test command 3 times without changing any code. After the third result, the harness adds: "You are repeating the exact same tool call with identical arguments."</dd></div>
+<div class="build"><dt>Look for</dt><dd>The default <code>[3, 5, 8]</code>, the two reminder texts, and <code>sortJsonValue()</code>. It sorts the arguments, so the same call in a different order still counts as the same.</dd></div>
+<div><dt>Done when</dt><dd>You can explain: "Why does it remind the LLM and not block it?"</dd></div>
+</dl>
+</section>
+
+<section class="stop cost" id="s7">
+<div class="top"><span class="n">7</span><h2>Shrinking: when the chat gets too long</h2></div>
+<div class="two">
+<div>
+<p>When a chat gets too long, the harness has three ways to make it smaller:</p>
+<ul>
+<li><b>Prune:</b> cut the middle of a long tool result. Keep the start and the end.</li>
+<li><b>Spill:</b> save the long result to a file, and give the LLM a preview and the file's address.</li>
+<li><b>Compact:</b> ask the LLM to summarize the old messages, then continue from the summary.</li>
+</ul>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 196" role="img" aria-label="A one million token window. The harness compacts at 800,000 tokens, replacing old messages with a summary">
+<text class="w" x="10" y="20">Before: the chat reaches 800,000 tokens</text>
+<rect class="b" x="10" y="32" width="700" height="44"/><rect class="f" x="10" y="32" width="560" height="44"/>
+<text class="on" x="26" y="59">Old messages</text><text class="m s" x="640" y="59">Still free</text>
+<path class="l" d="M290 82V116" marker-end="url(#ar)"/><text class="s" x="302" y="104">the LLM writes a summary</text>
+<rect class="b" x="10" y="122" width="700" height="44"/><rect class="f" x="10" y="122" width="150" height="44"/>
+<text class="on s" x="22" y="149">Summary + newest</text><text class="m s" x="435" y="149">Free again</text>
+<text class="s" x="10" y="187">0</text><text class="e s" x="710" y="187">1,000,000 tokens</text>
+</svg></div>
+<figcaption>Example for a 1M window: the default trigger is 80%. The size after compaction is only a sketch. The full log is still kept; only what the LLM sees gets smaller.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd>The <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/compaction/compaction-tool-result-pruner/src/config.ts">pruner defaults</a> (over 8,192 characters, keep the first 4,096 and last 1,024) and the <a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/compaction/compaction-basic/src/summarizer.ts#L76">summary prompt</a></dd></div>
+<div><dt>Example in the harness</dt><dd>A <code>bash</code> command prints a huge test log. Spill saves the full text to a file and shows the LLM a preview. Much later, when the chat is near its limit, old results are pruned, then old messages are summarized.</dd></div>
+<div class="build"><dt>Look for</dt><dd>In the pruner settings, the three numbers. In the summary prompt, what it tells the LLM to keep, because everything else is forgotten.</dd></div>
+<div><dt>Done when</dt><dd>You can say what each of the three does, and what information it can lose.</dd></div>
+</dl>
+</section>
+
+<section class="stop team" id="s8">
+<div class="top"><span class="n">8</span><h2>Fork: continue a chat in two directions</h2></div>
+<div class="two">
+<div>
+<p>Like a Git branch. The harness can <b>fork</b> a session: copy the log up to one event, then continue separately. The original isn't changed.</p>
+<p>This is easy only because of the log from stop 2. A session is just a list of events, so copying the first part gives you a new session with the same memory.</p>
+</div>
+<figure><div class="scroll">
+<svg viewBox="0 0 720 220" role="img" aria-label="The original session continues on one line. The fork branches after event 3 and continues on its own line">
+<g fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M70 60H660" stroke="var(--red)"/><path d="M330 60L420 150H660" stroke="var(--blue)"/></g>
+<g fill="var(--bg)" stroke="currentColor" stroke-width="4"><circle cx="70" cy="60" r="13"/><circle cx="200" cy="60" r="13"/><circle cx="330" cy="60" r="13"/><circle cx="500" cy="60" r="13"/><circle cx="650" cy="60" r="13"/><circle cx="500" cy="150" r="13"/><circle cx="650" cy="150" r="13"/></g>
+<g><text class="m s" x="70" y="30">Fix the test</text><text class="m s" x="200" y="30">Read file</text><text class="m s" x="330" y="30">Found the bug</text><text class="m s" x="500" y="30">Try fix A</text><text class="m s" x="650" y="30">Result</text><text class="m s" x="500" y="188">Try fix B</text><text class="m s" x="650" y="188">Result</text></g>
+<text class="w" x="58" y="100">Original</text><text class="w e" x="376" y="156">Fork</text>
+</svg></div>
+<figcaption>The fork knows everything up to "Found the bug". After that, neither one sees the other's messages.</figcaption></figure>
+</div>
+<dl>
+<div><dt>Read in the harness</dt><dd><a href="https://github.com/deepseek-ai/deepseek-harness/blob/e018ed8b99eca2bef24dcd5299146e4e9ab002c4/packages/core/session/src/fork.ts">fork.ts</a>, only 30 lines. Notice that it reuses the repair code from stop 3.</dd></div>
+<div><dt>Example in the harness</dt><dd>The LLM found the bug, and you want to try two different fixes. Fork at that point. Each session tries one fix, and both remember how the bug was found.</dd></div>
+<div class="build"><dt>Look for</dt><dd><code>events.slice(0, boundary + 1)</code> copies the log up to one event. <code>openTurnClosers()</code> comes from the repair file: if you fork in the middle of a tool call, that call gets closed properly.</dd></div>
+<div><dt>Done when</dt><dd>You can explain: "Why would fork be hard without the event log?"</dd></div>
+</dl>
+</section>
+
+<section class="skip">
+<div class="two">
+<div><h2>What we skip in the repo</h2></div>
+<ul>
+<li><b>Plugins (Cordis).</b> Almost everything in the harness is a plugin. You only need to know that <code>ctx.on(...)</code> means "run my code when this event happens".</li>
+<li><b>Sandbox and computer use.</b> They're about safely running code on a computer, not about memory.</li>
+<li><b>Subagents.</b> Learn one loop well first.</li>
+<li><b>Web and desktop UI.</b> Over 5,000 files, but not what you're learning.</li>
+</ul>
+</div>
+</section>
+
+<section class="resume" id="after">
+<div class="two">
+<div><h2>After stop 8: your project and resume</h2></div>
+<div>
+<p>Then you choose which ideas are worth using in your own project. We build those, and write a resume line only for what really works.</p>
+<p>Say "inspired by DeepSeek Harness". Don't say you built it or contributed to it.</p>
+</div>
+</div>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Competition data: for this challenge only, never publish
+data/
+
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Local database
+*.db

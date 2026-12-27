@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选品助手 Copilot</title>
+<style>
+  :root { --ink:#1d2433; --muted:#626b7d; --line:#dde1e8; --bg:#f4f5f8; --accent:#2456c9; --ok:#17703f; --no:#b3261e; --warn:#8a5200; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 system-ui,"PingFang SC",sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  p { margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; min-width:0; overflow-wrap:anywhere; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; align-items:start; }
+  .stack { display:grid; gap:16px; min-width:0; }
+  form, .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input, select, textarea, button { font:inherit; padding:8px 11px; border:1px solid #b9c0cc; border-radius:7px; background:#fff; color:inherit; }
+  input, textarea, select { flex:1; min-width:0; }
+  textarea { width:100%; flex-basis:100%; resize:vertical; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.55; cursor:default; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .verdict { font-size:26px; font-weight:700; }
+  .ok { color:var(--ok); } .no { color:var(--no); } .warn { color:var(--warn); font-weight:600; }
+  .error { color:var(--no); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0; }
+  dt { color:var(--muted); } dd { margin:0; }
+  ul { margin:0 0 10px; padding-left:20px; }
+  summary { cursor:pointer; margin-top:12px; color:var(--accent); }
+  .msg { border-top:1px solid var(--line); padding:10px 0; white-space:pre-wrap; }
+  .msg strong { display:block; font-size:13px; color:var(--muted); }
+  .msg .answer, .msg details { white-space:normal; }
+  .msg > details > summary { margin-top:0; }
+  .lead { font-weight:600; }
+  h3 { font-size:14px; margin:14px 0 6px; }
+  ol { margin:0; padding-left:22px; }
+  ol > li { margin-bottom:8px; }
+  .claim details { font-size:13px; }
+  .claim summary { margin:0; width:fit-content; }
+  .cite { margin:4px 0 0 12px; padding-left:10px; border-left:2px solid var(--line); font-size:13px; color:var(--muted); }
+  .cite q { color:var(--ink); }
+  #chatLog { max-height:640px; overflow-y:auto; margin-bottom:10px; }
+  [hidden] { display:none !important; }
+  @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>选品助手 Copilot</h1>
+  <p class="muted">爆品模型 suggests · 选品助手 explains · 运营 decides</p>
+
+  <section class="card">
+    <form id="lookupForm">
+      <label for="itemId">Item ID</label>
+      <input id="itemId" value="H-003183" required>
+      <button class="primary">Look up</button>
+    </form>
+    <div class="row muted" style="margin-top:10px">Try:
+      <button type="button" data-item="H-003183">H-003183 (rejected)</button>
+      <button type="button" data-item="H-000186">H-000186 (needs review)</button>
+      <button type="button" data-item="H-000012">H-000012 (approved)</button>
+    </div>
+    <div id="lookupStatus" role="status"></div>
+  </section>
+
+  <div id="workspace" class="grid" hidden>
+    <div class="stack">
+      <section class="card"><h2>1. 爆品模型 verdict</h2><div id="item"></div></section>
+      <section class="card">
+        <h2>2. 选品助手 explanation</h2>
+        <button id="triageBtn" class="primary">Explain this verdict</button>
+        <span class="muted">Uses 1 LLM request</span>
+        <div id="triage" role="status" style="margin-top:12px"></div>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="card">
+        <h2>3. Ask a follow-up</h2>
+        <div id="chatLog" role="log"></div>
+        <button type="button" id="webBtn" style="margin-bottom:8px">让选品助手联网搜索</button>
+        <form id="chatForm">
+          <input id="chatInput" aria-label="Question" placeholder="这个店铺以前出过爆品吗？" required>
+          <button class="primary">Ask</button>
+        </form>
+        <p class="muted" style="margin:8px 0 0">Answers use our own data. Web search only runs if you click the button. Follow-up questions remember the last 3. To compare, type another item ID.</p>
+      </section>
+      <section class="card">
+        <h2>4. 运营 override</h2>
+        <form id="overrideForm">
+          <select id="humanVerdict" aria-label="Your verdict"><option>放行</option><option>驳回</option></select>
+          <select id="reasonCode" aria-label="Reason code"><option value="">No reason code</option></select>
+          <textarea id="note" rows="2" aria-label="Note" placeholder="Why do you disagree with 爆品模型?" required></textarea>
+          <input id="operator" aria-label="Operator" placeholder="Operator, e.g. ops_01" required>
+          <button class="primary">Save override</button>
+        </form>
+        <div id="overrideStatus" role="status"></div>
+      </section>
+      <section class="card">
+        <h2>5. 团队记忆</h2>
+        <p class="muted">Notes from the whole team that match this item. 选品助手 reads them as opinions, not data.</p>
+        <div id="notes"></div>
+        <form id="noteForm">
+          <textarea id="noteText" rows="2" maxlength="200" aria-label="Team note" placeholder="例如：先看苯检测报告" required></textarea>
+          <select id="noteScope" aria-label="Applies to" required></select>
+          <input id="noteAuthor" aria-label="Your name" placeholder="Your name" required>
+          <button class="primary">存入团队记忆</button>
+        </form>
+        <p class="muted" style="margin:8px 0 0">Don't write sales results of listed items, such as "这个店上周卖爆了".</p>
+        <div id="noteStatus" role="status"></div>
+      </section>
+      <section class="card"><h2>6. Audit trail</h2><div id="audit"></div></section>
+    </div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let currentId = null;
+let currentAttributes = "";
+let lastChatId = null;  // follow-up questions continue from this answer
+
+// textContent only: LLM and user text is never treated as HTML.
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+async function api(path, body) {
+  const options = body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  let res;
+  try { res = await fetch(path, options); }
+  catch { throw new Error("Can't reach the server. Is it still running?"); }
+  if (res.ok) return res.json();
+  const data = await res.json().catch(() => null);
+  if (Array.isArray(data?.detail)) throw new Error(`${res.status}: ` + data.detail.map(d => d.msg).join("; "));
+  if (res.status === 503 && data?.detail) throw new Error(data.detail);  // already written for 运营
+  if (data?.detail) throw new Error(`${res.status}: ${data.detail}`);
+  throw new Error("Something went wrong. Please try again later.");
+}
+
+const itemPath = (id, tail = "") => `/items/${encodeURIComponent(id)}${tail}`;
+const showError = (box, err) => box.replaceChildren(el("p", err.message, "error"));
+const verdictClass = v => v === "放行" ? "ok" : "no";
+
+function details(rows) {
+  const dl = el("dl");
+  for (const [k, v] of rows) {
+    const dd = el("dd", Array.isArray(v) ? undefined : v === "" ? "—" : v ?? "—");
+    if (Array.isArray(v)) { const list = el("ol"); for (const x of v) list.append(el("li", x)); dd.append(list); }
+    dl.append(el("dt", k), dd);
+  }
+  return dl;
+}
+
+const STATUS = {
+  checked: ["✓ Found in source", "ok"],
+  inference: ["○ AI's own reading, please judge", "muted"],
+  problem: ["⚠ Check this", "warn"],
+  no_evidence: ["No evidence cited", "muted"],
+};
+
+function safeLink(text, url) {
+  const link = el("a", text);
+  if (/^https?:\/\//.test(url)) { link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; }
+  return link;
+}
+
+// Before 2026-12-22 the web search button sent a long prompt. Show its name for those saved answers.
+const shortQuestion = q => q.startsWith("查一下这类商品在欧美市场的热度和法规要求") ? "让选品助手联网搜索" : q;
+const quality = a => a === null || a === undefined ? "" : ` · authority ${a}/4`;
+const day = t => t ? new Date(t).toLocaleDateString() : "date unknown";
+// The search tool often gives the last update, not the day the page was written.
+const pageDate = p => !p.published_at ? "no date" : `dated ${day(p.published_at)} (may be the last update)${p.date_note ? " ⚠ " + p.date_note : ""}`;
+
+// One point, its check result, and the evidence behind it (click to open).
+function claimBox(claim, cls = "") {
+  const box = el("div", undefined, "claim");
+  box.append(el("div", claim.text, cls));
+  let [label, color] = STATUS[claim.status];
+  if (claim.verified?.length && claim.status === "checked") label += ": " + claim.verified.join(", ");
+  else if (claim.status === "checked") [label, color] = ["Saved before the stricter checks", "muted"];
+  for (const problem of claim.problems) box.append(el("div", problem, "cite warn"));
+  if (!claim.citations.length) {
+    box.append(el("div", label, color));
+    return box;
+  }
+  const more = el("details");
+  more.open = claim.status === "problem";
+  more.append(el("summary", `${label} · ${claim.citations.length} source${claim.citations.length > 1 ? "s" : ""}`, color));
+  box.append(more);
+  for (const c of claim.citations) {
+    const row = el("div", undefined, "cite");
+    if (c.url) {
+      row.append(safeLink(c.label, c.url), ` · ${pageDate(c)}${quality(c.authority)}`);
+      if (c.quote) { row.append(el("br"), el("q", c.quote)); }
+    } else {
+      row.textContent = `${c.label}: ${c.value} · ${c.source}`;
+    }
+    more.append(row);
+  }
+  return box;
+}
+
+function numbered(title, claims) {
+  const box = el("section"), list = el("ol");
+  for (const claim of claims) {
+    const item = el("li");
+    item.append(claimBox(claim));
+    list.append(item);
+  }
+  box.append(el("h3", title), claims.length > 1 ? list : claimBox(claims[0]));
+  return box;
+}
+
+// Chat: the direct answer (结论) comes first, the rest are grouped by section.
+function answerBox(claims) {
+  const box = el("div", undefined, "answer");
+  const groups = new Map();
+  const lead = claims.find(c => c.section === "结论");
+  for (const claim of claims.filter(c => c !== lead)) {
+    if (!groups.has(claim.section)) groups.set(claim.section, []);
+    groups.get(claim.section).push(claim);
+  }
+  if (lead) box.append(claimBox(lead, "lead"));
+  for (const [title, points] of groups) box.append(numbered(title, points));
+  return box;
+}
+
+async function lookup(id) {
+  $("itemId").value = id;
+  $("workspace").hidden = true;
+  currentId = id;
+  $("lookupStatus").replaceChildren(el("p", "Loading…", "muted"));
+  try {
+    const { item, baseline } = await api(itemPath(id));
+    if (id !== currentId) return;
+    currentAttributes = item.attr_vals;
+    lastChatId = null;
+    $("lookupStatus").replaceChildren();
+    const all = el("details");
+    all.append(el("summary", "All fields"), details(Object.entries(item)));
+    $("item").replaceChildren(
+      baseline ? el("div", baseline.verdict, "verdict " + verdictClass(baseline.verdict)) : el("p", "No 爆品模型 score"),
+      details([
+        ["Score", baseline && `${baseline.score} (放行 needs 0.5 or more)`],
+        ["Reasons", baseline?.top3_reasons.split("；")],
+        ["Attributes", item.attr_vals],
+        ["Category", item.cate_group],
+        ["Price", item.price],
+        ["Listing batch", item.listing_batch],
+      ]), all);
+    $("humanVerdict").value = baseline?.verdict === "放行" ? "驳回" : "放行";
+    for (const box of ["triage", "chatLog", "overrideStatus", "notes", "noteStatus"]) $(box).replaceChildren();
+    $("workspace").hidden = false;
+    loadNotes(id);
+    loadAudit(id);
+  } catch (err) { if (id === currentId) showError($("lookupStatus"), err); }
+}
+
+const REVIEW_LINES = {
+  "建议人工复核": "⚠ Human review suggested",
+  "数据不足，请人工看": "Not enough shop data for our rule to judge. Please check this one yourself",
+};
+
+function chatBox(r) {
+  const box = el("div");
+  for (const w of r.warnings ?? []) box.append(el("p", "⚠ " + w, "warn"));  // older saved answers have none
+  if (r.notes?.length) {
+    box.append(el("h3", "团队记忆"));
+    for (const n of r.notes) box.append(el("div", `${n.value} · ${n.label.replace("团队记忆", "")}`, "cite"));
+    if (r.notes_left_out) box.append(el("div", `${r.notes_left_out} more not given to 选品助手. See the 团队记忆 card.`, "cite"));
+    box.append(el("h3", "回答"));
+  }
+  box.append(r.claims.length ? answerBox(r.claims) : el("p", r.answer));
+  if (r.unused_recalls?.length) {
+    box.append(el("h3", "搜到但回答没有用到的召回 / 安全警告网页"));
+    for (const page of r.unused_recalls) {
+      const line = el("div", undefined, "cite");
+      line.append(safeLink(page.title || page.uri, page.uri), ` · ${pageDate(page)}${quality(page.authority)}`);
+      box.append(line);
+    }
+  }
+  return box;
+}
+
+function listingBox(t) {
+  const box = el("section"), list = el("ol");
+  for (const point of t.listing_points) list.append(el("li", point));
+  box.append(el("h3", "上架资料里要核查的点"), ...(t.listing_points.length ? [list] : []), el("p", t.listing_note, "muted"));
+  return box;
+}
+
+function explanationBox(t) {
+  const box = el("div");
+  // Answers saved before 2026-12-22 have needs_human_review instead of review_status.
+  const status = t.signals.review_status ?? (t.signals.needs_human_review ? "建议人工复核" : "未触发规则");
+  box.append(
+    el("p", REVIEW_LINES[status] ?? "Our review rule was not triggered. That doesn't prove the verdict is right", status === "建议人工复核" ? "warn" : "muted"),
+    claimBox(t.summary, "lead"),
+    ...(t.reasons.length ? [numbered("爆品模型的原因", t.reasons)] : []),
+    ...(t.reasons_note ? [el("p", t.reasons_note)] : []),
+    ...(t.background.length ? [numbered("店铺与类目背景", t.background)] : []),
+    ...(t.listing_note ? [listingBox(t)] : []),  // older saved answers have none
+    el("h3", "是否需要人工复核"), el("p", t.review_note));
+  return box;
+}
+
+async function explain() {
+  const id = currentId;
+  $("triageBtn").disabled = true;
+  $("triage").replaceChildren(el("p", "选品助手 is writing…", "muted"));
+  try {
+    const t = await api(itemPath(id, "/triage"), {});
+    if (id !== currentId) return;
+    $("triage").replaceChildren(explanationBox(t));
+    loadAudit(id);
+  } catch (err) { if (id === currentId) showError($("triage"), err); }
+  finally { $("triageBtn").disabled = false; }
+}
+
+function addMessage(who, text, cls) {
+  const box = el("div", undefined, "msg");
+  const body = el("div", text, cls);
+  box.append(el("strong", who), body);
+  $("chatLog").append(box);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  return { box, body };
+}
+
+// The server sends one JSON object per line: steps while it works, then the answer or an error.
+async function askStream(path, body, onStep) {
+  let res;
+  try { res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch { throw new Error("Can't reach the server. Is it still running?"); }
+  if (!res.ok) throw new Error("Something went wrong. Please try again later.");
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  while (true) {
+    const { value, done } = await reader.read().catch(() => ({ done: true }));
+    if (done) throw new Error("The connection was lost. Please try again.");
+    const lines = (rest + value).split("\n");
+    rest = lines.pop();
+    for (const event of lines.map(line => JSON.parse(line))) {
+      if (event.type === "answer") return { ...event.data, id: event.id };
+      if (event.type === "error") throw new Error(event.detail);
+      onStep(event);
+    }
+  }
+}
+
+const STEP_MARKS = { running: "⏳", done: "✓", failed: "⚠", skipped: "–" };
+
+// Shows each step as it happens, and a running clock on the last line.
+function progressBox(target) {
+  const steps = el("div", undefined, "muted"), clock = el("div", undefined, "muted"), started = Date.now();
+  let working = null;
+  const tick = () => { clock.textContent = `${working ? "" : "⏳ 选品助手 is thinking… "}${Math.round((Date.now() - started) / 1000)}s`; };
+  target.replaceChildren(steps, clock);
+  tick();
+  const timer = setInterval(tick, 1000);
+  return {
+    onStep(step) {
+      working ??= steps.appendChild(el("div"));
+      working.textContent = `${STEP_MARKS[step.state]} ${step.text}`;
+      if (step.state !== "running") working = null;
+      tick();
+    },
+    stop: () => clearInterval(timer),
+  };
+}
+
+// Web search is optional: nothing is searched until 运营 clicks this button.
+function webBox(id, chatId) {
+  const box = el("div");
+  if (!currentAttributes) {
+    box.append(el("div", "没有商品属性，不知道是什么商品，所以不能联网搜索。", "muted"));
+    return box;
+  }
+  const button = el("button", "让选品助手联网搜索"), note = el("div", "可选：查这类商品的站外热度、法规和召回", "muted"), result = el("div");
+  button.type = "button";
+  box.search = async () => {
+    button.disabled = true;
+    note.textContent = "联网搜索中，下面可能有更新";
+    result.className = "";
+    const progress = progressBox(result);
+    try {
+      const r = await askStream(itemPath(id, `/chat/${chatId}/web`), {}, progress.onStep);
+      result.replaceChildren(el("h3", "联网后"), chatBox(r));
+      button.remove(); note.remove();
+      if (id === currentId) loadAudit(id);
+    } catch (err) {
+      result.textContent = err.message; result.className = "error";
+      note.textContent = "上面的回答不受影响";
+      button.disabled = false;
+    } finally { progress.stop(); }
+  };
+  button.addEventListener("click", box.search);
+  box.append(button, note, result);
+  return box;
+}
+
+const NEXT_STEPS_QUESTION = "这件商品我接下来要核查什么？";
+
+// searchToo: 运营 clicked the web search button without asking anything first,
+// so answer from our own data, then go straight on to the web search.
+async function ask(message, searchToo) {
+  const id = currentId, buttons = [$("webBtn"), $("chatForm").querySelector("button")];
+  for (const b of buttons) b.disabled = true;
+  addMessage("You", shortQuestion(message));
+  const reply = addMessage("选品助手"), progress = progressBox(reply.body);
+  try {
+    const r = await askStream(itemPath(id, "/chat"), { message, previous_id: lastChatId }, progress.onStep);
+    if (id === currentId) lastChatId = r.id;
+    reply.body.replaceChildren(chatBox(r));
+    reply.box.append(el("div", `Tools used: ${r.tool_calls.join(", ") || "none"}`, "muted"));
+    const web = webBox(id, r.id);
+    reply.box.append(web);
+    if (!searchToo) $("chatInput").value = "";
+    if (id === currentId) loadAudit(id);
+    if (searchToo) await web.search?.();  // no search without attributes
+  } catch (err) { reply.body.textContent = err.message; reply.body.className = "error"; }
+  finally { progress.stop(); for (const b of buttons) b.disabled = false; }
+}
+
+async function saveOverride(event) {
+  event.preventDefault();
+  const id = currentId, button = $("overrideForm").querySelector("button");
+  button.disabled = true;
+  try {
+    await api(itemPath(id, "/overrides"), {
+      human_verdict: $("humanVerdict").value, reason_code: $("reasonCode").value || null,
+      note: $("note").value.trim(), operator: $("operator").value.trim(),
+    });
+    if (id !== currentId) return;
+    $("overrideStatus").replaceChildren(el("p", "Saved to the audit trail.", "ok"));
+    $("note").value = "";
+    loadAudit(id);
+  } catch (err) { if (id === currentId) showError($("overrideStatus"), err); }
+  finally { button.disabled = false; }
+}
+
+const SCOPE_NAMES = { attribute: "属性", category: "类目", shop: "店铺", all: "所有商品" };
+const scopeName = n => `${SCOPE_NAMES[n.applies_to]} ${n.value}`.trim();
+
+function noteRow(note, unused) {
+  const row = el("div", undefined, "msg");
+  row.append(el("strong", `${note.author} · ${localTime(note.created_at)} · ${scopeName(note)}`), el("span", note.text));
+  if (note.retired_at) row.append(el("div", `Retired by ${note.retired_by} · ${localTime(note.retired_at)}`, "muted"));
+  if (unused) row.append(el("div", "Not given to 选品助手: more specific notes come first", "muted"));
+  return row;
+}
+
+async function loadNotes(id) {
+  try {
+    const { notes, retired, ai_limit, scopes } = await api(itemPath(id, "/notes"));
+    if (id !== currentId) return;
+    const box = $("notes"), chosen = $("noteScope").value;
+    box.replaceChildren(...(notes.length ? [] : [el("p", "No team notes match this item yet.", "muted")]));
+    notes.forEach((note, i) => {
+      const row = noteRow(note, i >= ai_limit), button = el("button", "Retire");
+      button.type = "button";
+      button.addEventListener("click", () => retireNote(id, note.id, button));
+      row.append(el("br"), button);
+      box.append(row);
+    });
+    if (retired.length) {
+      const old = el("details");
+      old.append(el("summary", `Retired notes (${retired.length})`), ...retired.map(n => noteRow(n)));
+      box.append(old);
+    }
+    const first = el("option", "Applies to…");
+    first.value = "";
+    $("noteScope").replaceChildren(first, ...scopes.map(s => {
+      const option = el("option", `${scopeName(s)} (${s.items.toLocaleString()} item${s.items === 1 ? "" : "s"})`);
+      option.value = JSON.stringify({ applies_to: s.applies_to, value: s.value });
+      return option;
+    }));
+    if ([...$("noteScope").options].some(o => o.value === chosen)) $("noteScope").value = chosen;
+  } catch (err) { if (id === currentId) showError($("notes"), err); }
+}
+
+async function saveNote(event) {
+  event.preventDefault();
+  const id = currentId, button = $("noteForm").querySelector("button");
+  button.disabled = true;
+  try {
+    await api(itemPath(id, "/notes"), {
+      text: $("noteText").value.trim(), author: $("noteAuthor").value.trim(), ...JSON.parse($("noteScope").value),
+    });
+    if (id !== currentId) return;
+    $("noteStatus").replaceChildren(el("p", "Saved. The whole team can use it now.", "ok"));
+    $("noteText").value = "";
+    loadNotes(id);
+  } catch (err) { if (id === currentId) showError($("noteStatus"), err); }
+  finally { button.disabled = false; }
+}
+
+async function retireNote(id, noteId, button) {
+  const name = $("noteAuthor").value.trim();
+  if (!name) { $("noteStatus").replaceChildren(el("p", "Type your name in the form first, so the team knows who retired it.", "error")); return; }
+  button.disabled = true;
+  try {
+    await api(`/notes/${noteId}/retire`, { retired_by: name });
+    if (id !== currentId) return;
+    $("noteStatus").replaceChildren(el("p", "Retired. 选品助手 won't use it anymore.", "ok"));
+    loadNotes(id);
+  } catch (err) { button.disabled = false; if (id === currentId) showError($("noteStatus"), err); }
+}
+
+// SQLite drops the timezone, so times without one are UTC.
+const localTime = t => new Date(/Z|[+-]\d\d:\d\d$/.test(t) ? t : t + "Z").toLocaleString();
+
+async function loadAudit(id) {
+  const query = `?item_id=${encodeURIComponent(id)}`;
+  try {
+    const [overrides, evidence, interactions] = await Promise.all([api("/overrides" + query), api("/evidence" + query), api("/interactions" + query)]);
+    if (id !== currentId) return;
+    const box = $("audit");
+    box.replaceChildren();
+    if (!overrides.length && !evidence.length && !interactions.length) box.append(el("p", "Nothing saved for this item yet.", "muted"));
+    for (const o of overrides) {
+      const row = el("div", undefined, "msg");
+      row.append(el("strong", `Override #${o.id} · ${o.operator} · ${localTime(o.created_at)}`),
+        el("span", `${o.machine_verdict} → ${o.human_verdict}${o.reason_code ? ` (${o.reason_code})` : ""}: ${o.note}`));
+      box.append(row);
+    }
+    for (const i of interactions) {
+      const row = el("div", undefined, "msg"), more = el("details");
+      row.append(el("strong", `${{ chat: "Chat", web: `联网后 (Chat #${i.answer.based_on})`, explain: "Explain" }[i.kind]} #${i.id} · ${localTime(i.created_at)} · ${i.seconds}s`));
+      more.append(el("summary", i.question ? shortQuestion(i.question) : "Explain this verdict"));
+      if (i.kind === "explain") more.append(explanationBox(i.answer));
+      else more.append(chatBox(i.answer));
+      row.append(more);
+      box.append(row);
+    }
+    for (const e of evidence) {
+      const row = el("div", undefined, "msg");
+      row.append(el("strong", `Web search #${e.id} · ${localTime(e.fetched_at)}`), el("span", e.query));
+      const pages = el("details");
+      pages.append(el("summary", `${e.sources.length} pages, ${e.sources.filter(s => s.supports.length).length} used`));
+      if (e.sources[0]?.why_allowed) pages.append(el("div", e.sources[0].why_allowed, "cite"));
+      row.append(pages);
+      for (const s of e.sources) {
+        const line = el("div", undefined, "cite");
+        line.append(safeLink(s.title || s.uri, s.uri), ` · ${pageDate(s)}${quality(s.authority)}`);
+        for (const u of s.supports) line.append(el("div", `Supports: ${u.claim}`));
+        pages.append(line);
+      }
+      box.append(row);
+    }
+  } catch (err) { if (id === currentId) showError($("audit"), err); }
+}
+
+$("lookupForm").addEventListener("submit", e => { e.preventDefault(); lookup($("itemId").value.trim()); });
+document.querySelectorAll("[data-item]").forEach(b => b.addEventListener("click", () => lookup(b.dataset.item)));
+$("triageBtn").addEventListener("click", explain);
+$("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const message = $("chatInput").value.trim();
+  if (message) ask(message, false);
+});
+$("webBtn").addEventListener("click", () => ask(NEXT_STEPS_QUESTION, true));
+$("overrideForm").addEventListener("submit", saveOverride);
+$("noteForm").addEventListener("submit", saveNote);
+api("/reason-codes").then(codes => {
+  for (const c of codes) { const o = el("option", `${c.code} ${c.name}`); o.value = c.code; $("reasonCode").append(o); }
+}).catch(err => showError($("lookupStatus"), err));
+</script>
+</body>
+</html>
