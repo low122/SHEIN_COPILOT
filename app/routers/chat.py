@@ -21,9 +21,10 @@ from app.prompts import CHAT_SKILLS, CHAT_SYSTEM, WEB_SKILLS, WEB_SYSTEM, build_
 from app.facts import item_facts
 from app.schemas import ChatRequest, ChatResponse, Claim, ClaimDraft, Fact
 from app.skills import load_skill_tool
+from app.subagents import web_research_subagent_tool
 from app.tools import (
     RECALLS, item_data_tools, save_supported_claims, saved_evidence_tool,
-    submit_answer_tool, web_search_tool,
+    submit_answer_tool,
 )
 
 router = APIRouter(tags=["chat"])
@@ -59,6 +60,7 @@ STEP_NAMES = {
     "get_other_item": "Read the other item",
     "get_reason_codes": "Read the reason codes",
     "get_saved_web_evidence": "Check team's saved web evidence",
+    "delegate_web_research": "Delegate web research to isolated subagent",
 }
 
 
@@ -250,6 +252,7 @@ def answer_question(
     logs: list[EvidenceLog] = []
     reused_logs: list[EvidenceLog] = []
     topics: set[str] = set()
+    sub_failed_tools: list[str] = []
     drafts: list[ClaimDraft] = []
     skill_names = WEB_SKILLS if first else CHAT_SKILLS
     tools = [
@@ -267,7 +270,10 @@ def answer_question(
     if first:
         attributes = next(f for f in item_facts(item_id, store) if f.ref == "item.attr_vals")
         known.update({f.ref: f for f in [attributes, *(Fact(**f) for f in first.facts if f["source"] != "team memory")]})
-        tools.append(web_search_tool(store.items[item_id], question, llm, session, known, logs, topics))
+        tools.append(web_research_subagent_tool(
+            store.items[item_id], question, llm, session, known, logs, reused_logs,
+            topics, sub_failed_tools, send,
+        ))
         system, prompt = WEB_SYSTEM, build_web_question(
             question, first.answer["answer"], [f for f in known.values() if f.url is None and f.source != "team memory"])
     if not history:
@@ -285,7 +291,7 @@ def answer_question(
         drafts[0].section = "结论"  # the first point answers the question, but the LLM sometimes mislabels it
     claims = [check_claim(d, known) for d in drafts]
     save_supported_claims(claims, logs, session)
-    warnings = failure_warnings(result.failed_tools, logs)
+    warnings = failure_warnings([*result.failed_tools, *sub_failed_tools], logs)
     if first and not warnings and RECALLS not in topics:
         warnings.append("Recalls were not searched this time.")
     all_evidence_logs = [*logs, *reused_logs]
